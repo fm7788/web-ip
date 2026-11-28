@@ -8,9 +8,11 @@ const headers = {
   "X-Frame-Options": "DENY",
 };
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
   // Evaluated by Vite at build time, not when a visitor opens the page.
   const buildTime = new Date().toISOString();
+
+  const isProduction = mode === "production";
 
   return {
     plugins: [
@@ -35,6 +37,25 @@ export default defineConfig(() => {
     },
     define: {
       "import.meta.env.VITE_BUILD_TIME": JSON.stringify(buildTime),
+    },
+    build: {
+      // Source maps are not needed in production and add ~9 MB to the build output.
+      sourcemap: isProduction ? false : "inline",
+      rollupOptions: {
+        output: {
+          // Vendor heavy libraries into separate chunks so they can be cached
+          // independently and don't bloat the main application chunks.
+          manualChunks(id) {
+            if (id.includes("echarts")) return "vendor-echarts";
+            if (id.includes("gsap")) return "vendor-gsap";
+            if (id.includes("leaflet")) return "vendor-leaflet";
+            if (id.includes("@fingerprintjs/fingerprintjs"))
+              return "vendor-fingerprintjs";
+            if (id.includes("zod")) return "vendor-zod";
+            if (id.includes("@cloudflare/speedtest")) return "vendor-speedtest";
+          },
+        },
+      },
     },
     server: {
       host: "127.0.0.1",
